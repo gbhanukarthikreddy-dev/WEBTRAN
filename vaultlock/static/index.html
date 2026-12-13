@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaultLock — Encrypted Remote File Vault</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a27;
+      --surface-2: #1b2436;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #8ea0bc;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+
+    .status-pill.unlocked .status-dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .status-pill.locked .status-dot { background: var(--danger); }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 9px 15px;
+      transition: background 0.15s ease, opacity 0.15s ease, transform 0.05s ease;
+    }
+
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) { background: #243047; }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .auth-card {
+      max-width: 440px;
+      margin: 48px auto;
+      text-align: center;
+    }
+
+    .auth-card h1 {
+      font-size: 1.45rem;
+      margin-bottom: 8px;
+    }
+
+    .auth-card p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 22px;
+    }
+
+    .field {
+      text-align: left;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input:focus { border-color: var(--accent); }
+
+    .full-width { width: 100%; margin-top: 6px; }
+
+    .error-msg {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.87rem;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .breadcrumbs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .breadcrumbs a {
+      color: var(--text);
+      text-decoration: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+
+    .breadcrumbs a:hover { background: #26344d; }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+      color: var(--text);
+    }
+
+    .file-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .file-table th,
+    .file-table td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    .file-table th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .file-table tr:last-child td { border-bottom: none; }
+    .file-table tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+
+    .entry-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .entry-link {
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .entry-link:hover { color: var(--accent); }
+
+    .row-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      border-radius: 6px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--muted);
+    }
+
+    .hidden { display: none !important; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      font-size: 0.9rem;
+      z-index: 100;
+      max-width: 340px;
+    }
+
+    .toast.error { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
+    .toast.success { border-color: rgba(34, 197, 94, 0.6); color: #bbf7d0; }
+
+    @media (max-width: 640px) {
+      .hide-mobile { display: none; }
+      .card { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">🔒</div>
+      <span>VaultLock</span>
+    </div>
+    <div class="header-right">
+      <div id="statusPill" class="status-pill locked">
+        <span class="status-dot"></span>
+        <span id="statusText">Checking...</span>
+      </div>
+      <button id="lockNowBtn" class="btn-danger hidden" type="button">Lock Now</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Setup View (First Run) -->
+    <section id="initView" class="card auth-card hidden">
+      <h1>Initialize Encrypted Vault</h1>
+      <p>Choose a strong master password. It derives your AES-256-GCM key via Argon2id and is never stored on disk.</p>
+      <div id="initError" class="error-msg hidden"></div>
+      <form id="initForm">
+        <div class="field">
+          <label for="initPassword">Master Password (min 8 chars)</label>
+          <input id="initPassword" type="password" required minlength="8" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="initConfirm">Confirm Master Password</label>
+          <input id="initConfirm" type="password" required minlength="8" autocomplete="new-password" />
+        </div>
+        <button id="initSubmitBtn" class="btn-primary full-width" type="submit">Create &amp; Unlock Vault</button>
+      </form>
+    </section>
+
+    <!-- Unlock View -->
+    <section id="unlockView" class="card auth-card hidden">
+      <h1>Vault Locked</h1>
+      <p>Encryption key is wiped from memory. Enter your master password to unlock.</p>
+      <div id="unlockError" class="error-msg hidden"></div>
+      <form id="unlockForm">
+        <div class="field">
+          <label for="unlockPassword">Master Password</label>
+          <input id="unlockPassword" type="password" required autocomplete="current-password" />
+        </div>
+        <button id="unlockSubmitBtn" class="btn-primary full-width" type="submit">Unlock Vault</button>
+      </form>
+    </section>
+
+    <!-- File Browser View -->
+    <section id="browserView" class="card hidden">
+      <div class="toolbar">
+        <nav id="breadcrumbs" class="breadcrumbs" aria-label="Folder navigation"></nav>
+        <div class="actions">
+          <button id="newFolderBtn" class="btn-ghost" type="button">+ New Folder</button>
+          <button id="uploadBtn" class="btn-primary" type="button">↑ Upload File</button>
+          <input id="fileInput" type="file" multiple class="hidden" />
+        </div>
+      </div>
+
+      <div id="dropzone" class="dropzone">
+        Drag &amp; drop files here to encrypt and upload directly into this folder
+      </div>
+
+      <table class="file-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th class="hide-mobile">Size</th>
+            <th class="hide-mobile">Modified</th>
+            <th style="text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="fileListBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state hidden">
+        This folder is empty. Upload a file or create a subfolder to get started.
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    const state = {
+      currentPath: "",
+      secondsUntilLock: null,
+      countdownTimer: null,
+      statusPollTimer: null,
+      toastTimer: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(message, kind = "info") {
+      const el = $("toast");
+      el.textContent = message;
+      el.className = `toast ${kind}`;
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => el.classList.add("hidden"), 3500);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function formatDuration(sec) {
+      if (sec === null || sec === undefined) return "";
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    function formatDate(iso) {
+      try {
+        return new Date(iso).toLocaleString();
+      } catch {
+        return iso;
+      }
+    }
+
+    function setError(id, msg) {
+      const el = $(id);
+      if (!msg) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      } else {
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+    }
+
+    function updateStatusPill(status) {
+      const pill = $("statusPill");
+      const text = $("statusText");
+      const lockBtn = $("lockNowBtn");
+
+      if (!status.initialized) {
+        pill.className = "status-pill locked";
+        text.textContent = "Not Initialized";
+        lockBtn.classList.add("hidden");
+        state.secondsUntilLock = null;
+        return;
+      }
+
+      if (status.unlocked && status.authenticated) {
+        pill.className = "status-pill unlocked";
+        state.secondsUntilLock = status.seconds_until_lock;
+        text.textContent =
+          state.secondsUntilLock !== null
+            ? `Unlocked · Auto-lock ${formatDuration(state.secondsUntilLock)}`
+            : "Unlocked";
+        lockBtn.classList.remove("hidden");
+      } else {
+        pill.className = "status-pill locked";
+        text.textContent = "Locked";
+        lockBtn.classList.add("hidden");
+        state.secondsUntilLock = null;
+      }
+    }
+
+    function showView(viewId) {
+      for (const id of ["initView", "unlockView", "browserView"]) {
+        $(id).classList.toggle("hidden", id !== viewId);
+      }
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, {
+        credentials: "same-origin",
+        ...options,
+      });
+      if (res.status === 423 || res.status === 401) {
+        if (!url.includes("/api/vault/unlock") && !url.includes("/api/vault/init")) {
+          await refreshStatus();
+        }
+      }
+      return res;
+    }
+
+    async function refreshStatus() {
+      const res = await apiFetch("/api/vault/status");
+      const status = await res.json();
+      updateStatusPill(status);
+
+      if (!status.initialized) {
+        showView("initView");
+      } else if (status.unlocked && status.authenticated) {
+        showView("browserView");
+        await loadDirectory(state.currentPath);
+      } else {
+        showView("unlockView");
+      }
+    }
+
+    function renderBreadcrumbs() {
+      const nav = $("breadcrumbs");
+      nav.innerHTML = "";
+
+      const rootLink = document.createElement("a");
+      rootLink.href = "#";
+      rootLink.textContent = "Vault Root";
+      rootLink.onclick = (e) => {
+        e.preventDefault();
+        loadDirectory("");
+      };
+      nav.appendChild(rootLink);
+
+      if (!state.currentPath) return;
+      const parts = state.currentPath.split("/");
+      let acc = "";
+      for (const part of parts) {
+        const sep = document.createElement("span");
+        sep.textContent = "/";
+        nav.appendChild(sep);
+
+        acc = acc ? `${acc}/${part}` : part;
+        const target = acc;
+        const link = document.createElement("a");
+        link.href = "#";
+        link.textContent = part;
+        link.onclick = (e) => {
+          e.preventDefault();
+          loadDirectory(target);
+        };
+        nav.appendChild(link);
+      }
+    }
+
+    async function loadDirectory(path) {
+      const res = await apiFetch(`/api/files?path=${encodeURIComponent(path)}`);
+      if (!res.ok) {
+        if (res.status === 423 || res.status === 401) return;
+        const err = await res.json().catch(() => ({ detail: "Failed to list files" }));
+        showToast(err.detail || "Failed to list files", "error");
+        return;
+      }
+
+      const data = await res.json();
+      state.currentPath = data.path || "";
+      renderBreadcrumbs();
+
+      const tbody = $("fileListBody");
+      tbody.innerHTML = "";
+      const entries = data.entries || [];
+      $("emptyState").classList.toggle("hidden", entries.length > 0);
+
+      for (const entry of entries) {
+        const tr = document.createElement("tr");
+
+        const tdName = document.createElement("td");
+        const nameWrap = document.createElement("span");
+        nameWrap.className = "entry-name";
+
+        const icon = document.createElement("span");
+        icon.textContent = entry.type === "directory" ? "📁" : "📄";
+        nameWrap.appendChild(icon);
+
+        if (entry.type === "directory") {
+          const link = document.createElement("a");
+          link.className = "entry-link";
+          link.textContent = entry.name;
+          link.href = "#";
+          link.onclick = (e) => {
+            e.preventDefault();
+            loadDirectory(entry.path);
+          };
+          nameWrap.appendChild(link);
+        } else {
+          const span = document.createElement("span");
+          span.textContent = entry.name;
+          nameWrap.appendChild(span);
+        }
+        tdName.appendChild(nameWrap);
+
+        const tdSize = document.createElement("td");
+        tdSize.className = "hide-mobile";
+        tdSize.textContent = entry.type === "directory" ? "—" : formatBytes(entry.size);
+
+        const tdMod = document.createElement("td");
+        tdMod.className = "hide-mobile";
+        tdMod.textContent = formatDate(entry.modified);
+
+        const tdAct = document.createElement("td");
+        const actWrap = document.createElement("div");
+        actWrap.className = "row-actions";
+
+        if (entry.type === "file") {
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "btn-ghost btn-sm";
+          dlBtn.textContent = "Download";
+          dlBtn.onclick = () => {
+            window.location.href = `/api/files/download?path=${encodeURIComponent(entry.path)}`;
+          };
+          actWrap.appendChild(dlBtn);
+        }
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger btn-sm";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = async () => {
+          const label = entry.type === "directory" ? `folder "${entry.name}" and its contents` : `file "${entry.name}"`;
+          if (!confirm(`Permanently delete ${label}?`)) return;
+          const delRes = await apiFetch(`/api/files?path=${encodeURIComponent(entry.path)}`, {
+            method: "DELETE",
+          });
+          if (delRes.ok) {
+            showToast(`Deleted ${entry.name}`, "success");
+            await loadDirectory(state.currentPath);
+          } else {
+            const err = await delRes.json().catch(() => ({ detail: "Delete failed" }));
+            showToast(err.detail || "Delete failed", "error");
+          }
+        };
+        actWrap.appendChild(delBtn);
+
+        tdAct.appendChild(actWrap);
+        tr.append(tdName, tdSize, tdMod, tdAct);
+        tbody.appendChild(tr);
+      }
+
+      // Sync countdown after activity
+      const stRes = await apiFetch("/api/vault/status");
+      if (stRes.ok) updateStatusPill(await stRes.json());
+    }
+
+    async function uploadFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      for (const file of fileList) {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("dir", state.currentPath);
+        const res = await apiFetch("/api/files/upload", {
+          method: "POST",
+          body: form,
+        });
+        if (res.ok) {
+          showToast(`Encrypted & uploaded ${file.name}`, "success");
+        } else {
+          const err = await res.json().catch(() => ({ detail: "Upload failed" }));
+          showToast(err.detail || `Failed to upload ${file.name}`, "error");
+        }
+      }
+      await loadDirectory(state.currentPath);
+    }
+
+    $("initForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setError("initError", "");
+      const pw = $("initPassword").value;
+      const confirmPw = $("initConfirm").value;
+      if (pw !== confirmPw) {
+        setError("initError", "Passwords do not match.");
+        return;
+      }
+      $("initSubmitBtn").disabled = true;
+      try {
+        const res = await apiFetch("/api/vault/init", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError("initError", data.detail || "Failed to initialize vault.");
+          return;
+        }
+        $("initPassword").value = "";
+        $("initConfirm").value = "";
+        showToast("Vault initialized and unlocked", "success");
+        await refreshStatus();
+      } finally {
+        $("initSubmitBtn").disabled = false;
+      }
+    });
+
+    $("unlockForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setError("unlockError", "");
+      const pw = $("unlockPassword").value;
+      $("unlockSubmitBtn").disabled = true;
+      try {
+        const res = await apiFetch("/api/vault/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError("unlockError", data.detail || "Invalid master password.");
+          return;
+        }
+        $("unlockPassword").value = "";
+        showToast("Vault unlocked", "success");
+        await refreshStatus();
+      } finally {
+        $("unlockSubmitBtn").disabled = false;
+      }
+    });
+
+    $("lockNowBtn").addEventListener("click", async () => {
+      const res = await apiFetch("/api/vault/lock", { method: "POST" });
+      if (res.ok) {
+        showToast("Vault locked — key wiped from memory", "success");
+        await refreshStatus();
+      }
+    });
+
+    $("newFolderBtn").addEventListener("click", async () => {
+      const name = prompt("New folder name:");
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      const target = state.currentPath ? `${state.currentPath}/${clean}` : clean;
+      const res = await apiFetch("/api/files/mkdir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: target }),
+      });
+      if (res.ok) {
+        showToast(`Created folder "${clean}"`, "success");
+        await loadDirectory(state.currentPath);
+      } else {
+        const err = await res.json().catch(() => ({ detail: "Failed to create folder" }));
+        showToast(err.detail || "Failed to create folder", "error");
+      }
+    });
+
+    $("uploadBtn").addEventListener("click", () => $("fileInput").click());
+    $("fileInput").addEventListener("change", async (e) => {
+      await uploadFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    const dz = $("dropzone");
+    dz.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dz.classList.add("dragover");
+    });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      await uploadFiles(e.dataTransfer.files);
+    });
+
+    // Tick the countdown locally every second and re-sync when it hits 0
+    state.countdownTimer = setInterval(() => {
+      if (state.secondsUntilLock !== null) {
+        state.secondsUntilLock = Math.max(0, state.secondsUntilLock - 1);
+        $("statusText").textContent = `Unlocked · Auto-lock ${formatDuration(state.secondsUntilLock)}`;
+        if (state.secondsUntilLock === 0) {
+          refreshStatus();
+        }
+      }
+    }, 1000);
+
+    refreshStatus();
+  </script>
+</body>
+</html>
